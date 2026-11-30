@@ -6,6 +6,7 @@
  * de red (XMLHttpRequest / fetch) — el código de producción no se modifica.
  *
  * URL base: http://localhost:8080/api  (VITE_API_URL en setup.ts)
+ * 
  */
 
 import { http, HttpResponse } from 'msw';
