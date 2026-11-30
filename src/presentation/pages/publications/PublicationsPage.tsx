@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box, Typography, Container, Grid, Card, CardContent,
@@ -131,6 +131,7 @@ function PostCard({ post, featured = false }: { post: { id: string; title: strin
 export default function PublicationsPage() {
   const { posts, markAllRead } = useAdminData();
   const { user, isAuthenticated } = useAuthContext();
+  const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
 
   const published = posts
     .filter((p) => p.status === 'published')
@@ -143,7 +144,14 @@ export default function PublicationsPage() {
     }
   }, [isAuthenticated, user, markAllRead]);
 
-  const [featured, ...rest] = published;
+  const topics = [...new Set(published.flatMap((post) => post.tags))]
+    .filter((topic) => topic.trim() !== '')
+    .sort((first, second) => first.localeCompare(second, 'es'));
+  const activeTopic = topics.find((topic) => topic === selectedTopic);
+  const visiblePosts = activeTopic
+    ? published.filter((post) => post.tags.includes(activeTopic))
+    : published;
+  const [featured, ...rest] = visiblePosts;
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#F4FAF8', display: 'flex', flexDirection: 'column' }}>
@@ -167,6 +175,32 @@ export default function PublicationsPage() {
           </Typography>
         </Box>
 
+        {topics.length > 0 && (
+          <Box
+            role="group"
+            aria-label="Filtrar publicaciones por tema"
+            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mb: 3 }}
+          >
+            <Chip
+              label="Todas"
+              clickable
+              color={activeTopic === undefined ? 'primary' : 'default'}
+              aria-pressed={activeTopic === undefined}
+              onClick={() => setSelectedTopic(null)}
+            />
+            {topics.map((topic) => (
+              <Chip
+                key={topic}
+                label={topic}
+                clickable
+                color={activeTopic === topic ? 'primary' : 'default'}
+                aria-pressed={activeTopic === topic}
+                onClick={() => setSelectedTopic(topic)}
+              />
+            ))}
+          </Box>
+        )}
+
         {published.length === 0 ? (
           <Box sx={{ textAlign: 'center', py: 10 }}>
             <SpaOutlinedIcon sx={{ fontSize: 64, color: '#D4EDE7', mb: 2 }} />
@@ -181,7 +215,7 @@ export default function PublicationsPage() {
             {featured && (
               <Box sx={{ mb: 4 }}>
                 <Typography variant="overline" sx={{ color: '#3DAA96', fontWeight: 700, letterSpacing: 1.5, mb: 1.5, display: 'block' }}>
-                  ✦ Más reciente
+                  {activeTopic ? '✦ Más reciente del tema' : '✦ Más reciente'}
                 </Typography>
                 <PostCard post={featured} featured />
               </Box>

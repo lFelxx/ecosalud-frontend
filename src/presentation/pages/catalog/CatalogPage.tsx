@@ -3,7 +3,7 @@ import type { ReactNode, SyntheticEvent } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Box, Typography, Container, Card, CardContent, CardMedia,
-  Button, Grid, Link, Chip, Stack, CircularProgress, Alert,
+  Button, Grid, Link, Chip, Stack, CircularProgress, Alert, TextField,
 } from '@mui/material';
 import AccessibilityNewOutlinedIcon from '@mui/icons-material/AccessibilityNewOutlined';
 import AirOutlinedIcon from '@mui/icons-material/AirOutlined';
@@ -52,16 +52,15 @@ const BENEFIT_ICONS: ReactNode[] = [
 
 const DEFAULT_ICON = <SpaOutlinedIcon sx={{ fontSize: 48, color: '#3DAA96' }} />;
 
-function slugify(name: string): string {
-  return name
+function normalizeCatalogText(text: string): string {
+  return text
     .toLowerCase()
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/\s+/g, '-');
+    .replace(/[̀-ͯ]/g, '');
 }
 
 function toCatalogDetail(item: CatalogItem): CatalogDetail {
-  const slug = slugify(item.name);
+  const slug = normalizeCatalogText(item.name).replace(/\s+/g, '-');
   return {
     name:        item.name,
     category:    item.category,
@@ -115,6 +114,7 @@ export default function CatalogPage() {
   const [loading, setLoading]           = useState(true);
   const [fetchError, setFetchError]     = useState<string | null>(null);
   const [activeFilter, setActiveFilter] = useState('Todas');
+  const [search, setSearch] = useState('');
   const [selectedService, setSelectedService] = useState<CatalogDetail | null>(null);
 
   useEffect(() => {
@@ -126,9 +126,12 @@ export default function CatalogPage() {
 
   const catalogDetails = useMemo(() => catalog.map(toCatalogDetail), [catalog]);
 
-  const filtered = activeFilter === 'Todas'
-    ? catalogDetails
-    : catalogDetails.filter((s) => s.category === activeFilter);
+  const query = normalizeCatalogText(search.trim());
+  const filtered = catalogDetails.filter((service) =>
+    (activeFilter === 'Todas' || service.category === activeFilter) &&
+    normalizeCatalogText(service.name).includes(query),
+  );
+  const resultCount = filtered.length;
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: '#F4FAF8', display: 'flex', flexDirection: 'column' }}>
@@ -176,8 +179,23 @@ export default function CatalogPage() {
           </Grid>
         </Grid>
 
+        {!loading && !fetchError && (
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2, maxWidth: 460 }}>
+            <TextField
+              fullWidth
+              size="small"
+              label="Buscar terapias por nombre"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+            {search && (
+              <Button onClick={() => setSearch('')}>Limpiar búsqueda</Button>
+            )}
+          </Stack>
+        )}
+
         {/* Filtros */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 4 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 2 }}>
           <Typography variant="body2" sx={{ fontWeight: 600 }} color="text.secondary">
             Filtrar por:
           </Typography>
@@ -185,6 +203,7 @@ export default function CatalogPage() {
             <Chip
               key={f}
               label={f}
+              aria-pressed={activeFilter === f}
               onClick={() => setActiveFilter(f)}
               sx={{
                 fontWeight: 600, fontSize: '0.82rem', cursor: 'pointer', transition: 'all 0.2s',
@@ -212,8 +231,21 @@ export default function CatalogPage() {
           <Alert severity="error" sx={{ mb: 3 }}>{fetchError}</Alert>
         )}
 
-        {/* Grid de servicios */}
         {!loading && !fetchError && (
+          <Box role="status" sx={{ mb: 2 }}>
+            <Typography variant="body2" color="text.secondary">
+              {resultCount} {resultCount === 1 ? 'terapia encontrada' : 'terapias encontradas'}
+            </Typography>
+            {resultCount === 0 && (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                No hay terapias que coincidan con los filtros seleccionados.
+              </Typography>
+            )}
+          </Box>
+        )}
+
+        {/* Grid de servicios */}
+        {!loading && !fetchError && resultCount > 0 && (
           <Grid container spacing={2.5}>
             {filtered.map((service) => (
               <Grid size={{ xs: 12, sm: 6, md: 3 }} key={service.name}>
