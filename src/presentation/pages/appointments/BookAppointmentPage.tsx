@@ -161,6 +161,50 @@ function StepLabel({ n, text }: { n: number; text: string }) {
   );
 }
 
+// Tarjeta compacta que se muestra justo encima del botón de confirmar.
+// El `key` por valor remonta el texto y dispara un destello cuando la selección cambia.
+function BookingSummary({ items }: { items: { Icon: typeof SpaOutlinedIcon; label: string; value: string | null }[] }) {
+  const missing = items.filter((i) => !i.value).length;
+  return (
+    <Box
+      role="region"
+      aria-label="Resumen antes de reservar"
+      sx={{ bgcolor: '#F4FAF8', border: '1px solid #D4EDE7', borderRadius: 2, p: 1.8, mb: 2 }}
+    >
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 1.2 }}>
+        <Typography sx={{ fontWeight: 700, fontSize: '0.82rem', color: '#1A2E2A' }}>Vas a reservar</Typography>
+        <Typography sx={{ fontSize: '0.72rem', fontWeight: 600, color: missing ? '#B67A00' : '#1A7A5E' }} aria-live="polite">
+          {missing ? `Falta${missing > 1 ? 'n' : ''} ${missing}` : 'Todo listo'}
+        </Typography>
+      </Box>
+      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.2 }}>
+        {items.map(({ Icon, label, value }) => (
+          <Box key={label} sx={{ display: 'flex', gap: 0.8, minWidth: 0 }}>
+            <Icon sx={{ fontSize: 16, color: value ? '#3DAA96' : '#C5DDD8', mt: 0.2, flexShrink: 0 }} />
+            <Box sx={{ minWidth: 0 }}>
+              <Typography sx={{ fontSize: '0.68rem', color: '#7A9A94' }}>{label}</Typography>
+              <Typography
+                key={value ?? 'empty'}
+                sx={{
+                  fontSize: '0.82rem', fontWeight: 600, lineHeight: 1.3,
+                  color: value ? '#1A2E2A' : '#B0C9C4',
+                  overflowWrap: 'anywhere',
+                  borderRadius: 0.5,
+                  animation: value ? 'summaryFlash 0.9s ease-out' : 'none',
+                  '@keyframes summaryFlash': { from: { backgroundColor: '#C8EDE5' }, to: { backgroundColor: 'transparent' } },
+                  '@media (prefers-reduced-motion: reduce)': { animation: 'none' },
+                }}
+              >
+                {value ?? 'Sin elegir'}
+              </Typography>
+            </Box>
+          </Box>
+        ))}
+      </Box>
+    </Box>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 const getCatalogUC     = new GetAvailableCatalogUseCase(new CatalogRepository());
@@ -533,40 +577,6 @@ export default function BookAppointmentPage() {
                       Resumen de Cita
                     </Typography>
 
-                    <Box sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
-                      <CalendarMonthOutlinedIcon sx={{ fontSize: 20, color: '#3DAA96', mt: 0.3, flexShrink: 0 }} />
-                      <Box>
-                        <Typography sx={{ fontSize: '0.62rem', fontWeight: 800, color: '#9DBFBA', textTransform: 'uppercase', letterSpacing: 0.8 }}>Fecha y Hora</Typography>
-                        <Typography sx={{ fontWeight: 600, fontSize: '0.88rem', color: selectedDate && selectedTime ? '#1A2E2A' : '#C5DDD8' }}>
-                          {selectedDate && selectedTime
-                            ? `${DAYS_ES_LONG[selectedDate.getDay()]} ${selectedDate.getDate()} de ${MONTHS_ES[selectedDate.getMonth()]}, ${selectedTime}`
-                            : 'Sin seleccionar'}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ display: 'flex', gap: 1.5, mb: 2 }}>
-                      <SpaOutlinedIcon sx={{ fontSize: 20, color: '#3DAA96', mt: 0.3, flexShrink: 0 }} />
-                      <Box>
-                        <Typography sx={{ fontSize: '0.62rem', fontWeight: 800, color: '#9DBFBA', textTransform: 'uppercase', letterSpacing: 0.8 }}>Terapia</Typography>
-                        <Typography sx={{ fontWeight: 600, fontSize: '0.88rem', color: selectedService ? '#1A2E2A' : '#C5DDD8' }}>
-                          {selectedService?.name ?? 'Sin seleccionar'}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ display: 'flex', gap: 1.5, mb: 2.5 }}>
-                      <PersonOutlinedIcon sx={{ fontSize: 20, color: '#3DAA96', mt: 0.3, flexShrink: 0 }} />
-                      <Box>
-                        <Typography sx={{ fontSize: '0.62rem', fontWeight: 800, color: '#9DBFBA', textTransform: 'uppercase', letterSpacing: 0.8 }}>Especialista</Typography>
-                        <Typography sx={{ fontWeight: 600, fontSize: '0.88rem', color: selectedTherapist ? '#1A2E2A' : '#C5DDD8' }}>
-                          {selectedTherapist?.userName ?? 'Sin seleccionar'}
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Divider sx={{ mb: 2 }} />
-
                     <Box sx={{ mb: 0.8 }}>
                       <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6 }}>
                         <Typography variant="body2" color="text.secondary">Subtotal</Typography>
@@ -583,6 +593,15 @@ export default function BookAppointmentPage() {
                     </Box>
 
                     <Divider sx={{ my: 2 }} />
+
+                    <BookingSummary
+                      items={[
+                        { Icon: SpaOutlinedIcon,           label: 'Terapia',     value: selectedService?.name ?? null },
+                        { Icon: PersonOutlinedIcon,        label: 'Profesional', value: selectedTherapist?.userName ?? null },
+                        { Icon: CalendarMonthOutlinedIcon, label: 'Fecha',       value: selectedDate ? `${DAYS_ES_LONG[selectedDate.getDay()]} ${selectedDate.getDate()} ${MONTHS_ES[selectedDate.getMonth()].slice(0, 3)}` : null },
+                        { Icon: AccessTimeOutlinedIcon,    label: 'Hora',        value: selectedTime },
+                      ]}
+                    />
 
                     {submitError && (
                       <Alert severity="error" sx={{ mb: 2, fontSize: '0.82rem' }}>{submitError}</Alert>
