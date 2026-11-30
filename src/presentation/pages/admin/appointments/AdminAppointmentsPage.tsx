@@ -13,6 +13,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 import FilterListIcon from '@mui/icons-material/FilterList';
+import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
@@ -911,6 +912,9 @@ export default function AdminAppointmentsPage() {
     paused:    therapyPlans.filter((p) => p.status === 'paused').length,
   }), [therapyPlans]);
 
+  const hasAptFilters = filterStatus !== 'all' || filterDate !== '';
+  const clearAptFilters = () => { setFilterStatus('all'); setFilterDate(''); };
+
   const confirmCancel = () => {
     if (!cancelDialog) return;
     updateAppointment(cancelDialog.id, { status: 'cancelled', notes: cancelNote || undefined });
@@ -986,20 +990,49 @@ export default function AdminAppointmentsPage() {
               onChange={(e) => setFilterDate(e.target.value)}
               slotProps={{ inputLabel: { shrink: true } }} sx={{ minWidth: 160 }}
             />
-            {(filterStatus !== 'all' || filterDate) && (
-              <Button size="small" onClick={() => { setFilterStatus('all'); setFilterDate(''); }}
-                sx={{ color: '#9DBFBA', fontWeight: 600 }}>
-                Limpiar
-              </Button>
-            )}
+            <Button
+              size="small"
+              startIcon={<FilterAltOffOutlinedIcon sx={{ fontSize: 18 }} />}
+              onClick={clearAptFilters}
+              disabled={!hasAptFilters}
+              sx={{ color: '#3DAA96', fontWeight: 600, textTransform: 'none', borderRadius: 2, '&.Mui-disabled': { color: '#C5DDD8' } }}
+            >
+              Limpiar filtros
+            </Button>
             <Box sx={{ flex: 1 }} />
-            <Typography variant="body2" color="text.secondary">{filteredApts.length} resultado{filteredApts.length !== 1 ? 's' : ''}</Typography>
+            <Typography variant="body2" color="text.secondary" aria-live="polite">
+              {hasAptFilters
+                ? <>Mostrando <Box component="strong" sx={{ color: '#1A2E2A' }}>{filteredApts.length}</Box> de {appointments.length} citas</>
+                : `${appointments.length} cita${appointments.length !== 1 ? 's' : ''}`}
+            </Typography>
           </Box>
 
           {filteredApts.length === 0 ? (
-            <Box sx={{ textAlign: 'center', py: 8, bgcolor: '#fff', borderRadius: 3, border: '1px solid #E4F0ED' }}>
+            <Box sx={{ textAlign: 'center', py: 8, px: 2, bgcolor: '#fff', borderRadius: 3, border: '1px solid #E4F0ED' }}>
               <CalendarMonthOutlinedIcon sx={{ fontSize: 48, color: '#C8EDE5', mb: 1 }} />
-              <Typography color="text.secondary" sx={{ fontWeight: 500 }}>No se encontraron citas.</Typography>
+              {hasAptFilters ? (
+                <>
+                  <Typography sx={{ fontWeight: 700, color: '#1A2E2A', mb: 0.5 }}>
+                    Ninguna cita coincide con estos filtros
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+                    {[
+                      filterStatus !== 'all' && `Estado: ${APT_STATUS_LABELS[filterStatus]}`,
+                      filterDate && `Fecha: ${formatDate(filterDate)}`,
+                    ].filter(Boolean).join(' y ')}
+                  </Typography>
+                  <Button
+                    variant="contained"
+                    disableElevation
+                    onClick={clearAptFilters}
+                    sx={{ bgcolor: '#3DAA96', borderRadius: 2, fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: '#2B8A78' } }}
+                  >
+                    Ver todas las citas
+                  </Button>
+                </>
+              ) : (
+                <Typography color="text.secondary" sx={{ fontWeight: 500 }}>Aún no hay citas agendadas.</Typography>
+              )}
             </Box>
           ) : (
             <Stack spacing={1.5}>
