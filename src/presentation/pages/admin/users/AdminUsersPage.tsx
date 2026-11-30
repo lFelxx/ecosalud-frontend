@@ -5,7 +5,10 @@ import {
   MenuItem, Switch, Tooltip, Button, Dialog, TextField,
   FormControl, InputLabel, FormControlLabel, Checkbox,
   IconButton, InputAdornment, Divider, Alert,
+  ToggleButtonGroup, ToggleButton,
 } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined';
 import PersonAddOutlinedIcon from '@mui/icons-material/PersonAddOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -16,6 +19,13 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import { useAdminData } from '../../../context/AdminDataContext';
 import { useAuthContext } from '../../../context/AuthContext';
 import type { UserData } from '../../../context/AdminDataContext';
+import { filterUsers, type StatusFilter } from './filterUsers';
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+  { value: 'ALL',      label: 'Todos' },
+  { value: 'ACTIVE',   label: 'Activos' },
+  { value: 'INACTIVE', label: 'Inactivos' },
+];
 
 const ROLE_COLORS: Record<string, { bg: string; color: string }> = {
   ADMIN:   { bg: '#E8F5F0', color: '#3DAA96' },
@@ -75,11 +85,16 @@ export default function AdminUsersPage() {
   const [showPwd, setShowPwd] = useState(false);
   const [emailError, setEmailError] = useState('');
   const [created, setCreated] = useState(false);
+  const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
 
   const sorted = [...users].sort((a, b) => {
     const order: Record<string, number> = { ADMIN: 0, EDITOR: 1, PATIENT: 2 };
     return order[a.role] - order[b.role];
   });
+  const visible = filterUsers(sorted, query, statusFilter);
+  const isFiltering = query.trim() !== '' || statusFilter !== 'ALL';
+  const clearFilters = () => { setQuery(''); setStatusFilter('ALL'); };
 
   // ── Dialog handlers ──────────────────────────────────────────────────────────
   const openDialog = () => {
@@ -155,6 +170,58 @@ export default function AdminUsersPage() {
 
       {/* ── Tabla ── */}
       <Card sx={{ borderRadius: 3, boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #E4F0ED', overflow: 'hidden' }}>
+        {/* ── Búsqueda y filtro por estado ── */}
+        <Box sx={{ p: 2, display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', borderBottom: '1px solid #E4F0ED' }}>
+          <TextField
+            size="small"
+            placeholder="Buscar por nombre o correo"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            sx={{ flex: '1 1 240px', maxWidth: { sm: 360 }, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            slotProps={{
+              htmlInput: { 'aria-label': 'Buscar usuarios por nombre o correo' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon sx={{ fontSize: 18, color: '#9DBFBA' }} />
+                  </InputAdornment>
+                ),
+                endAdornment: query && (
+                  <InputAdornment position="end">
+                    <IconButton size="small" aria-label="Borrar búsqueda" onClick={() => setQuery('')} sx={{ color: '#9DBFBA' }}>
+                      <CloseIcon sx={{ fontSize: 16 }} />
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={statusFilter}
+            onChange={(_, v: StatusFilter | null) => v && setStatusFilter(v)}
+            aria-label="Filtrar por estado"
+            sx={{
+              '& .MuiToggleButton-root': {
+                textTransform: 'none', fontWeight: 600, fontSize: '0.8rem', px: 1.8,
+                color: '#5A7A74', borderColor: '#D4EDE7',
+              },
+              '& .MuiToggleButton-root.Mui-selected': {
+                bgcolor: '#E8F5F0', color: '#1A7A5E',
+                '&:hover': { bgcolor: '#D4EDE7' },
+              },
+            }}
+          >
+            {STATUS_OPTIONS.map((o) => (
+              <ToggleButton key={o.value} value={o.value}>{o.label}</ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+          <Typography variant="body2" color="text.secondary" sx={{ ml: { sm: 'auto' }, fontSize: '0.8rem' }} aria-live="polite">
+            {visible.length} de {users.length} usuarios
+          </Typography>
+        </Box>
+
         <TableContainer>
           <Table>
             <TableHead>
@@ -167,7 +234,26 @@ export default function AdminUsersPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {sorted.map((u) => {
+              {visible.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ border: 0, py: 6, textAlign: 'center' }}>
+                    <PersonSearchOutlinedIcon sx={{ fontSize: 44, color: '#C8EDE5', mb: 1 }} />
+                    <Typography sx={{ fontWeight: 600, color: '#1A2E2A', mb: 0.5 }}>
+                      Ningún usuario coincide con la búsqueda
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      Prueba con otro nombre o correo, o cambia el estado.
+                    </Typography>
+                    {isFiltering && (
+                      <Button size="small" variant="outlined" onClick={clearFilters}
+                        sx={{ borderColor: '#C5DDD8', color: '#3DAA96', borderRadius: 2, fontWeight: 600, textTransform: 'none' }}>
+                        Limpiar búsqueda
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              )}
+              {visible.map((u) => {
                 const isCurrentUser = u.id === currentUser?.id;
                 const c = ROLE_COLORS[u.role];
                 return (
